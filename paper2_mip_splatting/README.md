@@ -1,56 +1,49 @@
 # Paper 2 — Mip-Splatting
 
 **Paper:** Yu et al., *Mip-Splatting: Alias-free 3D Gaussian Splatting*, CVPR 2024 (Best Student Paper)
-**Official repo:** https://github.com/autonomousvision/mip-splatting
+**Paper's repo:** https://github.com/autonomousvision/mip-splatting
 
 ---
 
-## Setup
+## How we ran it
 
-```bash
-git clone https://github.com/autonomousvision/mip-splatting --recursive
-cd mip-splatting
-conda env create --file environment.yml
-conda activate gaussian_splatting
+We did **not** use the paper's own repository. The official 3D Gaussian Splatting repository ([graphdeco-inria/gaussian-splatting](https://github.com/graphdeco-inria/gaussian-splatting)) has added "the EWA Filter from Mip Splatting", which is switched on with the `--antialiasing` flag. We ran that, so 3DGS and Mip-Splatting share exactly the same code, data and settings, and the only difference is this one flag.
 
-pip install submodules/diff-gaussian-rasterization
-pip install submodules/simple-knn
-```
-
-> Do not mix this rasterizer with the vanilla 3DGS install — they are incompatible.
+Setup is therefore the same as for Paper 1: see [`../paper1_3dgs/README.md`](../paper1_3dgs/README.md). Everything runs in the shared notebook, [`notebooks/3DGS_Final_v2.ipynb`](notebooks/3DGS_Final_v2.ipynb), on a Colab A100.
 
 ---
 
 ## Training
 
 ```bash
-# Mip-Splatting
-python train.py -s <path_to_dataset> --antialiasing
+# Mip-Splatting (anti-aliasing on)
+python train.py -s <garden_dir> -m <model_dir> --iterations 7000 -r 1 --antialiasing --eval
 
-# Vanilla 3DGS baseline for comparison
-python train.py -s <path_to_dataset>
+# Vanilla 3DGS baseline, identical apart from the flag
+python train.py -s <garden_dir> -m <model_dir> --iterations 7000 -r 1 --eval
 ```
-
-The only difference is the `--antialiasing` flag.
 
 ---
 
 ## Rendering
 
-```bash
-python render.py -m <path_to_trained_model> --antialiasing
+Pass `--antialiasing` when rendering too. To test robustness to rendering scales not seen in training, render the test views at lower resolutions:
 
-# Render at a different scale than training to test aliasing robustness
-python render.py -m <path_to_trained_model> --antialiasing --resolution 4
+```bash
+python render.py -m <model_dir> -s <garden_dir> --iteration 7000 -r 8 --antialiasing --skip_train --quiet
 ```
+
+The notebook renders at 1/2, 1/4 and 1/8 resolution.
 
 ---
 
 ## Evaluation
 
 ```bash
-python metrics.py -m <path_to_trained_model>
+python metrics.py -m <model_dir>
 ```
+
+The reported metrics are for the 1/8-resolution renders; see the main [README](../README.md#results).
 
 ---
 
@@ -58,15 +51,15 @@ python metrics.py -m <path_to_trained_model>
 
 ```
 paper2_mip_splatting/
-├── README.md           # This file
+├── README.md               # This file
 └── notebooks/
-    └── 3DGS_Final_v2.ipynb   # Full training + rendering pipeline (covers Papers 1 & 2)
+    └── 3DGS_Final_v2.ipynb # Identical copy of ../paper1_3dgs/3DGS_Final_v2.ipynb (covers Papers 1 & 2)
 ```
 
 ---
 
 ## Notes
 
-- The 3D smoothing filter constrains each Gaussian's minimum size to the pixel footprint at training distance.
-- The 2D Mip filter replaces the dilation heuristic in the vanilla 3DGS rasterizer.
-- The quality gap over 3DGS widens significantly at unseen resolution scales.
+- The paper introduces two filters: a **3D smoothing filter** that limits each Gaussian's size to the camera's sampling rate, and a **2D Mip filter** that replaces the dilation used in the vanilla 3DGS rasterizer.
+- The official 3DGS README describes its `--antialiasing` option only as "the EWA Filter from Mip Splatting", without saying whether it includes both filters, so our runs may not reproduce the full method.
+- The quality gap over 3DGS grows as the rendering scale moves further from the training scale.
